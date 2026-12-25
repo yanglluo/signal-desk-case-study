@@ -1,112 +1,87 @@
-# Signal Desk
+# Signal Desk — Engineering a human-reviewed AI workflow
 
-### From scattered media coverage to a human-reviewed briefing.
+**Yang Luo · Software Engineering / Applied AI / Product Engineering**
 
-Signal Desk is a private media-monitoring application that brings article discovery, evidence-based AI suggestions, editorial review, and report preparation into one workflow.
+Signal Desk turns scattered media discovery into a reviewable, evidence-backed briefing. I worked on a private media-monitoring application during my internship, covering the path from intake and classification to analyst review and report preparation. Rather than treating an AI label as a final result, the system keeps the source evidence, model suggestion and human decision separate.
 
-The core engineering problem is keeping a useful automation pipeline moving without confusing a discovered article, a model suggestion, and a human-approved coverage item.
+[Architecture](ARCHITECTURE.md) · [Fictional walkthrough](WORKFLOW.md) · [Synthetic demo source](demo/index.html) · [Demo test results](demo/TEST-RESULTS.txt) · [Public scope](PUBLIC-SCOPE.md)
 
-**Engineering case study by [Yang Luo](https://github.com/yanglluo)** · [Portfolio](https://povhiringyang.vercel.app/) · [Architecture](ARCHITECTURE.md) · [Fictional walkthrough](WORKFLOW.md)
+> **A confidentiality-safe portfolio case study, not the actual client application.** The interactive example is an independently written simulator with entirely invented organizations, headlines, article bodies, decisions and numbers. It does not contain company code, production screenshots, real clients, a reproduction of internal configuration, or a live model connection.
 
-> **Public documentation only.** The application implementation remains private. All examples in this repository are invented. No company code, client names, production screenshots, real coverage, internal URLs, or operating configuration are included.
+## 60-second demo
 
-## The workflow
+Download this repository and open `demo/index.html` in a browser. No installation, API key or internet connection is needed.
+
+1. Run the simulated intake: six fictional discovery events become five unique candidates.
+2. Inspect the article that has no readable body and the article with a fabricated evidence quote. Approval is disabled for both.
+3. Open the service-schedule article. Change the scripted negative suggestion to neutral and explicitly approve it.
+4. Replay the same batch. Existing records and human decisions survive; the queue does not gain duplicate coverage items.
+5. Download the illustrative briefing. It contains only the approved records and the reviewer's final labels.
+
+These are deterministic behaviors of the independent demo. They are **not** claims about a live client run, model accuracy, production scale, or operational performance.
+
+## Problem and my contribution
+
+Media-monitoring workflows can involve overlapping feeds, inaccessible pages, repeated articles, AI classifications and manual editorial decisions. The difficult part is not simply generating a summary. It is preventing missing evidence, retries or an unreviewed model suggestion from becoming an official item.
+
+My contribution was to lead development of the workflow, connect the ingestion and review experience, and focus on the reliability and validation required to make the workflow useful. I used AI-assisted development tools as part of building, reviewing and debugging the application. The public case study explains the system design and tradeoffs; it does not expose the private implementation.
+
+The main engineering decisions:
+
+| Failure to prevent | Decision | Why |
+| --- | --- | --- |
+| Duplicate delivery creates duplicate coverage | Normalize URLs, distinguish source discoveries from unique placements and preserve provenance | Related stories are not necessarily duplicate publications |
+| Incomplete source lookup appears successful | Keep per-provider status, bounded retries and resumable job state | A partial run should not be presented as an empty successful run |
+| Model returns unsupported evidence | Validate structured fields and check evidence against the current article | An apparently plausible response is not evidence |
+| A suggested label becomes official by accident | Keep model suggestion and human decision separate; require explicit approval for report eligibility | The reviewer owns the release decision |
+| Another workspace's record appears in a view or export | Enforce role and workspace boundaries across operations | UI filtering alone is not authorization |
+| Missing required fields disappear during report generation | Validate required content before export | An incomplete report should be surfaced instead of silently produced |
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    Sources["News / RSS / public-source discovery"]
-    Intake["Normalize, filter and deduplicate"]
-    Text["Retrieve accessible article text"]
-    Suggest["AI relevance / sentiment suggestions"]
-    Validate["Validate structure and evidence"]
-    Review["Human review queue"]
-    Approved["Approved relevant coverage"]
-    Output["Reports, search and official analytics"]
-    Sources --> Intake --> Text --> Suggest --> Validate --> Review
-    Text -->|"Unavailable / insufficient text"| Review
-    Validate -->|"Invalid result: retain for follow-up"| Review
-    Review -->|"Explicit approval"| Approved --> Output
-    Review -->|"Reject / irrelevant"| History["Decision history"]
+    S["Discovery sources"] --> I["Normalize, deduplicate & track provenance"]
+    I --> T["Retrieve accessible article text"]
+    T --> A["Structured AI suggestion"]
+    A --> V["Validate schema and source evidence"]
+    V --> R["Human review queue"]
+    T -->|"Missing text"| F["Follow-up"]
+    V -->|"Invalid evidence"| F
+    F --> R
+    R -->|"Explicit approval"| E["Validate report eligibility"]
+    E --> O["Briefing / approved coverage"]
+    R -->|"Reject or hold"| H["Review history"]
 ```
 
-The stages are a public conceptual summary, not a reproduction of private job configuration or client editorial rules.
+**Private implementation stack (high-level only):** React, TypeScript, Vite, authenticated serverless APIs, Supabase/PostgreSQL, structured OpenAI responses, report generation and Vitest.
 
-## Why build a shared desk?
+**Public demo stack:** self-contained HTML, CSS and JavaScript with deterministic fictional data and a scripted suggestion. It has no backend, authentication, secret keys or external inference. Its workspace filter illustrates a contract, not a proof of production tenant isolation.
 
-A monitoring task spans discovery feeds, publisher pages, classification notes, reviewer decisions, and report documents. That creates several failure modes: duplicate links can crowd the queue, inaccessible text can lead to weak judgments, and an unreviewed model label can accidentally be treated as official coverage.
+See [architecture and tradeoffs](ARCHITECTURE.md) for the conceptual responsibilities, state transitions and limitations.
 
-Signal Desk separates those responsibilities. Automation finds and organizes candidates; reviewers decide what belongs in the briefing. A shared application supports separate workspaces so one team's monitoring terms, placements, and review history are not silently mixed with another's.
+## Evidence: what is actually demonstrated
 
-## Engineering highlights
+The public simulator has a deliberately small testable contract.
 
-| Problem | Approach | Why it matters |
-| --- | --- | --- |
-| Discovery depends on unreliable sources | Combine discovery adapters with bounded retries, per-provider status, and resumable historical jobs | A degraded provider can remain visible without presenting an incomplete run as complete |
-| Repeated links consume review time | Normalize URLs and track discovery provenance; use separate story-clustering logic for related coverage | Distinguishes duplicate placements from distinct publications covering the same story |
-| Model output may look plausible without support | Request structured classification and validate quoted evidence against the current article text | An explanation cannot borrow its evidence from a different article or a prior reviewer example |
-| Editorial judgment must remain explicit | Persist model suggestions separately from human decisions; restrict official reports to approved relevant records | Keeps assistance, judgment, and release eligibility distinct |
-| Several workspaces share one system | Scope access, monitoring, records, and review operations by workspace with role-aware API/database controls | Isolation is a system boundary rather than a sidebar-only filter |
-| Reviewers need consistent output | Generate reports from eligible records and validate required content before export | A missing translation or incomplete approved item can block output instead of disappearing silently |
+| Check | Synthetic demonstration |
+| --- | --- |
+| URL normalization and duplicate delivery | Six events become five candidate rows; replay preserves the same five |
+| Unsupported quote | Approval is blocked when evidence is absent from the article |
+| Missing body | Approval is blocked when source text is unavailable |
+| Review ownership | A scripted negative suggestion remains recorded while the reviewer approves neutral |
+| Release gate | No records enter the report before human approval; rejection removes an approved record |
+| Partial discovery | Simulated timeout is visible separately from the retained candidate list |
+| Workspace boundary illustration | An unrelated fictional workspace fixture is excluded by the simulator |
 
-## Architecture at a glance
+Run `node demo/test-engine.cjs` to reproduce the 10 synthetic engine checks. The demo UI was also exercised in a browser: intake, approval, sentiment correction, evidence gates, replay and report preview were checked. These results apply only to this newly authored simulator, **not** the original company's tests or production system.
 
-```mermaid
-flowchart TD
-    UI["React + TypeScript review interface"]
-    API["Authenticated serverless APIs"]
-    Auth["Authentication + workspace / role checks"]
-    Store["PostgreSQL: coverage, suggestions, decisions and job history"]
-    Jobs["Scheduled discovery / resumable backfills"]
-    Providers["Discovery and public-page retrieval adapters"]
-    AI["Structured AI classification"]
-    Guard["Runtime schema + article-evidence validation"]
-    Export["Approved-only report / export generation"]
-    UI --> API
-    API --> Auth --> Store
-    Jobs --> Providers --> AI --> Guard --> Store
-    Store --> UI
-    UI --> Export
-    Store --> Export
-```
+## Next steps and tradeoffs
 
-**Implementation stack:** React · TypeScript · Vite · serverless API functions · Supabase Auth/PostgreSQL · OpenAI structured responses · document/CSV generation · Vitest. This is a high-level description of the inspected private project, not a deployment recipe or a claim about its current production configuration.
+If I were evolving the architecture, my priorities would be durable idempotency under concurrent workers, structured failure and retry metrics, and a labeled evaluation set that separates source retrieval quality from classification quality. A matching evidence excerpt is a useful minimum gate, but it does not establish a model's relevance or sentiment judgment. Review is still necessary.
 
-[Read the system boundaries, data flow, and tradeoffs →](ARCHITECTURE.md)
+For the public demonstration, the next step is an optional static deployment and a short walkthrough video, after a confidentiality review. I would measure demo behavior honestly rather than extrapolate synthetic counts into production results.
 
-## A concrete example without client data
+## Public scope
 
-The [fictional walkthrough](WORKFLOW.md) follows an invented article through discovery, duplicate handling, evidence validation, reviewer correction, and report eligibility. It also shows why an article with insufficient text stays unresolved.
-
-| Candidate | Pipeline outcome | Official report eligibility |
-| --- | --- | --- |
-| Example Organization opens a training center | Reviewer inspects the fictional text and approves the item | Eligible only after approval and report validation |
-| Same article with tracking parameters | Recognized as a duplicate discovery of the same placement | Does not become a second coverage item |
-| Example Peer changes its service schedule | Suggested label corrected by a reviewer | Uses the human decision, preserving the suggestion separately |
-| Example sector update with no readable body | Insufficient evidence; held for follow-up | Not eligible as approved coverage |
-
-All titles, excerpts, entities, and URLs in that example were written for this case study. They are not anonymized production records or copied publisher content.
-
-## What this work demonstrates
-
-- Building a workflow that crosses ingestion, asynchronous processing, reviewer UX, persistence, and document output.
-- Treating AI output as structured, fallible input with a human release boundary.
-- Designing for duplicate delivery, partial provider failures, resumable jobs, and incomplete article text.
-- Separating workspace authorization, model history, reviewer decisions, and official reporting state.
-- Making operational uncertainty visible instead of replacing failures with silent demo data or guessed evidence.
-
-## Evidence and limits
-
-This narrative was checked against private source modules for ingestion, evidence validation, workspace access, review decisions, and report generation. The project includes automated tests around those areas; publishing this documentation did not rerun the application suite, trigger live monitoring, access production data, or verify a current deployment.
-
-No client counts, saved-time estimates, sentiment-accuracy percentages, throughput figures, or revenue outcomes are claimed. Those require separately authorized measurements and context.
-
-The diagrams simplify implementation details. They do not establish perfect tenant isolation, complete discovery recall, universal publisher access, or model correctness. [Public scope and confidentiality boundary →](PUBLIC-SCOPE.md)
-
-## Explore
-
-- [Architecture and engineering tradeoffs](ARCHITECTURE.md)
-- [Synthetic workflow and review example](WORKFLOW.md)
-- [What is included and intentionally private](PUBLIC-SCOPE.md)
-- [Yang Luo's portfolio](https://povhiringyang.vercel.app/)
-
-This repository is a case study, not the Signal Desk application. It contains no runnable company implementation, customer dataset, production credentials, or report template from a client engagement.
+This repository separates documentation of a private engineering workflow from an entirely independent illustrative demo. No real client or operational dataset, company source code, private configuration, production logs, actual report template, or confidential metrics are included. See [PUBLIC-SCOPE.md](PUBLIC-SCOPE.md).

@@ -1,0 +1,11 @@
+PASS tracking-parameter normalization
+PASS 6 arrivals, 5 candidates, 1 repeat
+PASS replay does not create candidates
+PASS report initially empty
+PASS explicit human correction wins without mutating suggestion
+PASS bad quote cannot be approved
+PASS missing body cannot be approved
+PASS foreign-workspace fixture omitted by simulated filter
+PASS rejecting an item removes it from report
+PASS replay preserves human approval
+10 synthetic engine checks passed. These are demo-only results, not production tests.

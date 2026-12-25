@@ -7,6 +7,7 @@
 - A newly written, generalized account of Signal Desk's workflow and engineering decisions.
 - Conceptual workflow, architecture, and review-state diagrams.
 - Entirely fictional headlines, entities, article text, URLs, and reviewer actions.
+- A new standalone synthetic simulator and its own public reproducible checks; no reuse of company application source or client data.
 - A high-level technology summary supported by the inspected private implementation.
 
 ## What stays private
@@ -27,7 +28,7 @@ The application source and its visibility were not changed to publish this repos
 
 ## Repository inventory
 
-The public package is limited to four Markdown documents:
+The proposed public package contains four Markdown documents and an independent synthetic demo:
 
 | File | Purpose |
 | --- | --- |
@@ -35,5 +36,8 @@ The public package is limited to four Markdown documents:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System boundaries, tradeoffs, and conceptual review states |
 | [WORKFLOW.md](WORKFLOW.md) | Invented example showing discovery, evidence, human review, and report eligibility |
 | [PUBLIC-SCOPE.md](PUBLIC-SCOPE.md) | Publication boundary and artifact inventory |
+| [demo/index.html](demo/index.html) | Newly authored browser-only simulator using invented records and a scripted classifier |
+| [demo/test-engine.cjs](demo/test-engine.cjs) | Reproducible checks for the public simulator, not private application tests |
+| [demo/TEST-RESULTS.txt](demo/TEST-RESULTS.txt) | Synthetic simulator-only results |
 
-The repository is not a runnable release of Signal Desk. It cannot be used to connect to the private application or reproduce a client engagement.
+The repository is not a runnable release of the private Signal Desk application. The independent demo is runnable locally, but it cannot connect to the private application, make a live model call, access a source feed, or reproduce a client engagement. Its counts, evidence excerpts, organizations and outcomes are entirely invented. The browser workspace filter is illustrative only; it does not establish authentication or server-side authorization.
